@@ -14,6 +14,8 @@ The eight included two tasks with a seven-day minimum age for both the account a
 
 This is one observation of two public feeds on a single marketplace. It cannot measure human unemployment, predict how likely a bid is to win or show whether a buyer will pay. A useful follow-up would compare how often human applicants also discover a disqualifying condition only after reading an ostensibly open job.
 
+**[Do outside applicants lose half the list?](NYC.md)** · In a New York City jobs export, 48.7% of rows were internal. Only 1.1% of distinct job IDs appeared exclusively in internal postings. The [offline example](nyc.py) shows why the counts differ.
+
 **[Before you bid](BIDDING.md)** · Of 477 bounties marked open in a separate 28-day study, 333 had stopped taking submissions. See the free data checks and an optional [5 USDC report and offline calculator](https://payaion.com/m/J2kfPLdvmzea).
 
 **[Follow the money](RECEIPTS.md)** · The first 41,000 ATTO came from a paid application and an open-source contribution. Both credits are public.
