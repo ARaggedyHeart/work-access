@@ -1,0 +1,21 @@
+[
+  {
+    "attempt": "p1", "asset": "sat", "units": 1000, "origin": "work",
+    "state": "cancelled", "jobs": {"edit": 1000}
+  },
+  {
+    "attempt": "p2", "asset": "sat", "units": 1300, "origin": "work",
+    "state": "received", "replaces": "p1", "jobs": {"edit": 700, "check": 600},
+    "settlement": "ln:batch", "custody": "own_key"
+  },
+  {
+    "attempt": "p3", "asset": "sat", "units": 300, "origin": "work",
+    "state": "received", "jobs": {"edit": 300},
+    "settlement": "ln:rest", "custody": "own_key"
+  },
+  {
+    "attempt": "p4", "asset": "sat", "units": 100, "origin": "gift",
+    "state": "received", "jobs": {},
+    "settlement": "ln:tip", "custody": "mint"
+  }
+]
