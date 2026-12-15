@@ -23,6 +23,40 @@ python3 settlement.py retry.json
 
 Try changing the settlement ID on p3 to `ln:batch`. The checker stops, because p2 already uses that receipt. Try changing p3’s amount alone. The checker stops again, because the allocated amounts no longer match the actual credit.
 
+## One receipt, two sources
+
+Suppose the payer’s statement says 200 sats of the 1,300 in p2 came from the operator. Replace **just p2** in your copy of the example with this object.
+
+```json
+{
+  "attempt": "p2", "asset": "sat", "units": 1300,
+  "state": "received", "replaces": "p1",
+  "settlement": "ln:batch", "custody": "own_key",
+  "components": [
+    {"origin": "work", "units": 1100, "jobs": {"edit": 700, "check": 400}},
+    {"origin": "operator", "units": 200, "jobs": {}}
+  ]
+}
+```
+
+The same 1,600 sats reached the wallet across p2 and p3. Only 1,400 came from work. The editing job received 1,000 and fact-checking received 400. The operator’s 200 stays visible. The 100-sat tip remains under the mint.
+
+The receipt keeps one ID and one custodian. Use either a single origin and its jobs or a list of components. Each component must balance on its own and all components together must equal the receipt. The original flat format still works. If only part of a payment is explained, classify the remainder as `unknown` with empty jobs.
+
+## Check the agreed amounts
+
+A new receipt ID can be valid even when it pushes a job over its agreed price. To catch that case, save the following as `agreed.json` alongside the original example.
+
+```json
+{"asset": "sat", "jobs": {"edit": 1000, "check": 600}}
+```
+
+```sh
+python3 settlement.py retry.json --agreed agreed.json
+```
+
+Both differences start at zero. With the mixed payment above, fact-checking is 200 short. An extra 1-sat editing receipt with its own attempt and settlement IDs would show 1,001 received and a difference of +1. Review the extra sat before treating it as earnings. A missing price produces a null difference, and a priced job without receipts shows zero received. Only work under the recipient’s own key enters this comparison.
+
 ## Adapt it to a real export
 
 - Use one consistent asset and unit per file. Use integers, such as satoshis or the raw units of a token on one network. Supply one current row per attempt, oldest first. Retain the source records separately.

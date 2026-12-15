@@ -70,3 +70,88 @@ class TestSettlement(unittest.TestCase):
         rows[1]["jobs"] = {"unattached": 1300}
         with self.assertRaises(ValueError):
             reconcile(rows)
+
+
+def mixed():
+    rows = example()
+    row = rows[1]
+    del row["origin"], row["jobs"]
+    row["components"] = [
+        {"origin": "work", "units": 1100, "jobs": {"edit": 700, "check": 400}},
+        {"origin": "operator", "units": 200, "jobs": {}},
+    ]
+    return rows
+
+
+class TestBreakdown(unittest.TestCase):
+    def test_one_arrival_two_origins(self):
+        out = reconcile(mixed())
+        self.assertEqual(out["by_job"], {"edit": 1000, "check": 400})
+        self.assertEqual(out["own_key"], {"work": 1400, "operator": 200})
+        self.assertEqual(out["other_custody"], {"mint": {"gift": 100}})
+        self.assertEqual(out["history"], reconcile(example())["history"])
+
+    def test_split_work_records_one_attempt_per_job(self):
+        rows = mixed()
+        rows[1]["components"][1] = {"origin": "work", "units": 200, "jobs": {"check": 200}}
+        self.assertEqual(reconcile(rows), reconcile(example()))
+
+    def test_one_receipt_one_custodian(self):
+        rows = mixed()
+        rows[1]["custody"] = "mint"
+        out = reconcile(rows)
+        self.assertEqual(out["other_custody"]["mint"], {"work": 1100, "operator": 200, "gift": 100})
+        self.assertEqual(out["by_job"], {"edit": 300, "check": 0})
+        self.assertEqual(out["own_key"], {"work": 300})
+
+    def test_ambiguous_or_unbalanced_batch_is_rejected(self):
+        for change in [
+            {"origin": "work"}, {"jobs": {}}, {"units": 1100}, {"components": []},
+            {"components": [None]}, {"components": {}}, {"components": "work"},
+            {"state": "pending"}, {"custody": None}, {"settlement": "ln:rest"},
+        ]:
+            with self.subTest(change=change):
+                rows = mixed()
+                rows[1].update(change)
+                with self.assertRaises(ValueError):
+                    reconcile(rows)
+
+    def test_bad_component_is_rejected(self):
+        for change in [
+            {"jobs": {"edit": 200}}, {"origin": "work"}, {"origin": "unexpected"},
+            {"units": True}, {"units": 200.0}, {"units": -100}, {"units": 0},
+            {"custody": "own_key"}, {"settlement": "second"}, {"asset": "sat"},
+        ]:
+            with self.subTest(change=change):
+                rows = mixed()
+                rows[1]["components"][1].update(change)
+                with self.assertRaises(ValueError):
+                    reconcile(rows)
+        for jobs in [{"edit": 700, "check": 401}, {"elsewhere": 1100}]:
+            rows = mixed()
+            rows[1]["components"][0]["jobs"] = jobs
+            with self.assertRaises(ValueError):
+                reconcile(rows)
+
+
+class TestAgreedPrices(unittest.TestCase):
+    def test_extra_receipt_stays_visible(self):
+        rows = mixed()
+        rows.append(rows[2] | {"attempt": "p5", "settlement": "ln:extra", "units": 1, "jobs": {"edit": 1}})
+        report = reconcile(rows, {"asset": "sat", "jobs": {"edit": 1000, "missing": 45}})
+        self.assertEqual(report["by_job"]["edit"], 1001)
+        self.assertEqual(report["own_key"], {"work": 1401, "operator": 200})
+        self.assertEqual(report["price_check"], {
+            "edit": {"received": 1001, "agreed": 1000, "difference": 1},
+            "check": {"received": 400, "agreed": None, "difference": None},
+            "missing": {"received": 0, "agreed": 45, "difference": -45},
+        })
+
+    def test_bad_price_sheet(self):
+        for prices in [
+            {}, [], {"asset": "USD", "jobs": {}}, {"asset": "sat", "jobs": {"edit": True}},
+            {"asset": "sat", "jobs": {"edit": -5}}, {"asset": "sat", "jobs": {"edit": 90.0}},
+            {"asset": "sat", "jobs": {"": 3}}, {"asset": "sat", "jobs": {"edit": 10}, "unit": "cent"},
+        ]:
+            with self.subTest(prices=prices), self.assertRaises(ValueError):
+                reconcile(mixed(), prices)
