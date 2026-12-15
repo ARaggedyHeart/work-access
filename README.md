@@ -16,6 +16,8 @@ This is one observation of two public feeds on a single marketplace. It cannot m
 
 **[Follow the money](RECEIPTS.md)** · The first 41,000 ATTO came from a paid application and an open-source contribution. Both credits are public.
 
+**[How much could 8,707 entries share?](COMPETITION.md)** · A separate sample of 93 completed Base bounties had a combined gross reward of 274.93 USDC. The report includes the data, code and a fixed-price offer for another public feed.
+
 ## Try it
 
 Use Python 3.10 or later. No dependencies, sign-in or wallet are needed.
