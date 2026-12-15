@@ -57,10 +57,26 @@ python3 settlement.py retry.json --agreed agreed.json
 
 Both differences start at zero. With the mixed payment above, fact-checking is 200 short. An extra 1-sat editing receipt with its own attempt and settlement IDs would show 1,001 received and a difference of +1. Review the extra sat before treating it as earnings. A missing price produces a null difference, and a priced job without receipts shows zero received. Only work under the recipient’s own key enters this comparison.
 
+## Returning part of a payment
+
+Suppose 200 sats from the fact-checking job went back to the payer the next day. Start with the **original** four rows in [retry.json](retry.json). Keep p2 as it was and append this fifth row inside the array, with a comma after p4.
+
+```json
+{
+  "attempt": "p5", "asset": "sat", "units": 200, "origin": "work",
+  "state": "reversal", "reverses": "ln:batch", "settlement": "ln:return",
+  "custody": "own_key", "jobs": {"check": 200}
+}
+```
+
+Run the price check again. Of 1,600 sats received for work, 1,400 remain after the return. Editing still accounts for 1,000. Fact-checking now accounts for 400, a shortfall of 200. Its history lists p2 and p5. The output links the return to the original settlement under `reversals`. The 100-sat mint tip stays separate.
+
+Use this row only for a documented debit. A cancellation never arrived. A received `refund` adds money. A reversal subtracts a positive amount from one earlier receipt in the same custody category. Several returns may draw on that receipt, up to what is left in each source and job. Use components if one return spans several sources. A return requires its own settlement ID. A change to a statement without a separate debit record needs reconciliation outside this tool.
+
 ## Adapt it to a real export
 
 - Use one consistent asset and unit per file. Use integers, such as satoshis or the raw units of a token on one network. Supply one current row per attempt, oldest first. Retain the source records separately.
-- Give every attempt a unique ID. Use `pending`, `cancelled` or `received`. A work retry can reference one earlier cancelled attempt with `replaces`. A batch can name many jobs. Include allocations only when you have a statement linking them to that payment. If you lack it, keep the receipt under `unknown` with an empty jobs object.
+- Give every attempt a unique ID. Use `pending`, `cancelled`, `received` or `reversal`. A work retry can reference one earlier cancelled attempt with `replaces`. A batch can name many jobs. Include allocations only when you have a statement linking them to that payment. If you lack it, keep the receipt under `unknown` with an empty jobs object.
 - For each receipt use a canonical settlement identifier. Examples include a Lightning payment hash or a chain, transaction ID and output or log index together. A transaction ID alone can group several distinct credits. Reissued payments can have different hashes. Use the job ID to connect them.
 - Use `origin` for the payer relationship. The choices are `work`, `gift`, `operator`, `internal`, `refund` and `unknown`. Only work gets job allocations. Use `custody` to distinguish `own_key`, `mint` and `hosted`. The last two stay out of the per-job totals.
 - Classify each economic receipt once. If a hosted payment later moves to your own wallet, that movement is internal. Keep a separate balance sheet for current holdings. This example reports flows and cannot measure profit, balances after spending, or whether the amount paid matches a contract.

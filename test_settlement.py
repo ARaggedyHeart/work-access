@@ -155,3 +155,66 @@ class TestAgreedPrices(unittest.TestCase):
         ]:
             with self.subTest(prices=prices), self.assertRaises(ValueError):
                 reconcile(mixed(), prices)
+
+
+def reversal(**changes):
+    return {
+        "attempt": "p5", "state": "reversal", "asset": "sat", "units": 200,
+        "settlement": "ln:return", "reverses": "ln:batch", "custody": "own_key",
+        "origin": "work", "jobs": {"check": 200},
+    } | changes
+
+
+class TestReturns(unittest.TestCase):
+    def test_partial_return_and_price(self):
+        rows = example() + [reversal()]
+        out = reconcile(rows, {"asset": "sat", "jobs": {"edit": 1000, "check": 600}})
+        self.assertEqual(out["history"]["check"], ["p2", "p5"])
+        self.assertEqual(out["cancelled"], ["p1"])
+        self.assertEqual(out["own_key"], {"work": 1400})
+        self.assertEqual(out["by_job"], {"edit": 1000, "check": 400})
+        self.assertEqual(out["price_check"]["check"]["difference"], -200)
+        self.assertEqual(out["reversals"], {"ln:return": {"reverses": "ln:batch", "units": 200}})
+        self.assertEqual(rows[:-1], example())
+
+    def test_two_returns_can_exhaust_a_single_payment(self):
+        last = reversal(attempt="p6", settlement="ln:r2", units=1100, jobs={"edit": 700, "check": 400})
+        rows = example() + [reversal(), last]
+        self.assertEqual(reconcile(rows)["own_key"], {"work": 300})
+        self.assertEqual(reconcile(rows)["by_job"], {"edit": 300, "check": 0})
+        with self.assertRaises(ValueError):
+            reconcile(rows + [reversal(attempt="p7", settlement="ln:r3", units=1, jobs={"edit": 1})])
+
+    def test_itemized_return_preserves_sources(self):
+        debit = reversal(units=300)
+        del debit["origin"], debit["jobs"]
+        debit["components"] = [
+            {"origin": "work", "units": 100, "jobs": {"check": 100}},
+            {"origin": "operator", "units": 200, "jobs": {}},
+        ]
+        out = reconcile(mixed() + [debit])
+        self.assertEqual(out["own_key"], {"work": 1300, "operator": 0})
+        self.assertEqual(out["by_job"], {"edit": 1000, "check": 300})
+        with self.assertRaises(ValueError):
+            reconcile(example() + [debit])
+
+    def test_mint_debit_does_not_change_direct_work(self):
+        gift = reversal(reverses="ln:tip", units=50, jobs={}, origin="gift", custody="mint")
+        out = reconcile(example() + [gift])
+        self.assertEqual(out["other_custody"], {"mint": {"gift": 50}})
+        self.assertEqual(out["own_key"], {"work": 1600})
+
+    def test_debit_cannot_shift_cost_or_create_another_receipt(self):
+        for change in [
+            {"reverses": "p2"}, {"reverses": "ln:missing"}, {"reverses": []},
+            {"settlement": "ln:batch"}, {"origin": "refund", "jobs": {}},
+            {"custody": "mint"}, {"units": 701, "jobs": {"edit": 701}},
+            {"replaces": "p1"}, {"state": "cancelled"}, {"state": "received"},
+        ]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                reconcile(example() + [reversal(**change)])
+        with self.assertRaises(ValueError):
+            reconcile([reversal()] + example())
+        for change in [{"reverses": "ln:return", "settlement": "ln:r2"}, {}]:
+            with self.assertRaises(ValueError):
+                reconcile(example() + [reversal(), reversal(attempt="p6", **change)])

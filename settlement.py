@@ -72,7 +72,8 @@ def reconcile(rows, agreed=None):
     cancelled = {}
     retried = set()
     seen = set()
-    receipts = set()
+    remaining = {}
+    reversals = {}
     required = {"attempt", "asset", "units", "state"}
 
     for index, row in enumerate(rows, 1):
@@ -87,12 +88,16 @@ def reconcile(rows, agreed=None):
         check(label(row["asset"]), "missing unit")
         asset = asset or row["asset"]
         check(asset == row["asset"], "mixed currencies or units")
-        check(state in ("cancelled", "pending", "received"), "unknown state")
+        check(state in ("cancelled", "pending", "received", "reversal"), "unknown state")
         expected = required | ({"replaces"} if "replaces" in row else set())
-        if state == "received":
+        settled = state in ("received", "reversal")
+        if settled:
             expected |= {"settlement", "custody"}
+        if state == "reversal":
+            check("replaces" not in row, "a reversal is not a retry")
+            expected |= {"reverses"}
         if "components" in row:
-            check(state == "received", "only receipts can be itemized")
+            check(settled, "only settled rows can be itemized")
             expected |= {"components"}
         else:
             expected |= {"origin", "jobs"}
@@ -108,16 +113,31 @@ def reconcile(rows, agreed=None):
             by_job.setdefault(job, 0)
         if state == "cancelled":
             cancelled[attempt] = set(jobs)
-        if state != "received":
+        if not settled:
             continue
 
         settlement, custody = row["settlement"], row["custody"]
-        check(label(settlement) and settlement not in receipts, "missing or repeated settlement")
-        receipts.add(settlement)
+        check(label(settlement) and settlement not in remaining and settlement not in reversals,
+              "missing or repeated settlement")
         check(custody in ("own_key", "mint", "hosted"), "unknown custody")
-        held[custody].update(sources)
+        if state == "received":
+            remaining[settlement] = (custody, sources, jobs)
+            held[custody].update(sources)
+            if custody == "own_key":
+                by_job.update(jobs)
+            continue
+
+        original = row["reverses"]
+        check(label(original) and original in remaining, "expected an earlier receipt")
+        bucket, available, allocations = remaining[original]
+        check(custody == bucket, "reversal changes custody")
+        check(sources <= available and jobs <= allocations, "reversal exceeds the remaining allocation")
+        available.subtract(sources)
+        allocations.subtract(jobs)
+        held[custody].subtract(sources)
         if custody == "own_key":
-            by_job.update(jobs)
+            by_job.subtract(jobs)
+        reversals[settlement] = {"reverses": original, "units": row["units"]}
 
     result = {
         "asset": asset,
@@ -127,6 +147,8 @@ def reconcile(rows, agreed=None):
         "own_key": dict(held.pop("own_key", {})),
         "other_custody": {k: dict(v) for k, v in held.items()},
     }
+    if reversals:
+        result["reversals"] = reversals
     if agreed is not None:
         result["price_check"] = compare_prices(asset, by_job, agreed)
     return result
