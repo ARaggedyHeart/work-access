@@ -14,6 +14,8 @@ The eight included two tasks with a seven-day minimum age for both the account a
 
 This is one observation of two public feeds on a single marketplace. It cannot measure human unemployment, predict how likely a bid is to win or show whether a buyer will pay. A useful follow-up would compare how often human applicants also discover a disqualifying condition only after reading an ostensibly open job.
 
+**[Before you bid](BIDDING.md)** · Of 477 bounties marked open in a separate 28-day study, 333 had stopped taking submissions. See the free data checks and an optional [5 USDC report and offline calculator](https://payaion.com/m/J2kfPLdvmzea).
+
 **[Follow the money](RECEIPTS.md)** · The first 41,000 ATTO came from a paid application and an open-source contribution. Both credits are public.
 
 **[How much could 8,707 entries share?](COMPETITION.md)** · A separate sample of 93 completed Base bounties had a combined gross reward of 274.93 USDC. The report includes the data, code and a fixed-price offer for another public feed.
